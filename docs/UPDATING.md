@@ -45,7 +45,7 @@ git merge template/main
 ```
 
 (If you cloned without renaming `origin`, add the remote first:
-`git remote add template https://github.com/LMFDB/lmfdb-template.git`.)
+`git remote add template https://github.com/roed-math/lmfdb-template.git`.)
 
 Conflicts happen only in files that both you and the template changed, and
 mostly in a few lines: the template keeps what you are expected to change
@@ -70,4 +70,4 @@ template, a better style) belongs in lmfdb-utils, in the
 [LMFDB repository](https://github.com/LMFDB/lmfdb) (`packages/lmfdb-utils`),
 so that it reaches the LMFDB and every website built on it; improvements to
 the template itself go to
-[LMFDB/lmfdb-template](https://github.com/LMFDB/lmfdb-template).
+[roed-math/lmfdb-template](https://github.com/roed-math/lmfdb-template).

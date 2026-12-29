@@ -96,6 +96,22 @@ def test_download(client):
     assert "Example Database" in text  # "downloaded from the Example Database"
 
 
+@pytest.mark.parametrize("n, column", [(1, "factorization"), (3, "reps")])
+@pytest.mark.parametrize("language", ["magma", "sage", "gp", "gap", "oscar", "csv", "text"])
+def test_download_empty_list(client, n, column, language):
+    # 1 has no prime factors and 3 is not a sum of two squares, so the only
+    # entry of the only column downloaded is an empty list
+    others = {"label", "factorization", "r2", "num_reps", "reps", "omega", "squarefree"} - {column}
+    response = client.get("/Example/", query_string={
+        "download": "1", "Submit": language, "query": "{'n': %s}" % n,
+        "showcol": column, "hidecol": ".".join(sorted(others))})
+    assert response.status_code == 200
+    text = response.get_data(as_text=True)
+    assert "[]" in text
+    if language == "magma":
+        assert "[[]]" in "".join(text.split())
+
+
 def test_statistics(client, app):
     page = client.get("/Example/stats").get_data(as_text=True)
     assert page.count("Distribution of") == 3
@@ -147,6 +163,43 @@ def test_login_and_edit_knowl(app, admin):
     assert "(DELETED)" in client.get("/knowledge/show/%s" % kid).get_data(as_text=True)
     client.get("/users/logout")
     assert client.get("/knowledge/show/%s" % kid).status_code == 404
+
+
+def test_deleted_account(app):
+    # a browser still logged in to an account that no longer exists
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["_user_id"] = "no-such-user"
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Logout" not in response.get_data(as_text=True)
+
+
+def test_user_pages(app, admin):
+    username, password = admin
+    client = app.test_client()
+    # logging in only leads to pages of this website
+    for target, location in [("/Example/65", "/Example/65"), ("https://example.org/", "/users/myself")]:
+        response = client.post("/users/login", data={"name": username, "password": password, "next": target})
+        assert response.headers["Location"].endswith(location)
+    page = client.get("/users/change_colors/99999", follow_redirects=True)
+    assert page.status_code == 200 and "There is no color scheme" in page.get_data(as_text=True)
+    from lmfdb_utils.users.pwdmanager import userdb
+    name = userdb.lookup(username)["full_name"]
+    try:
+        client.post("/users/info", data={"full_name": "<i>A</i> name"})
+        page = client.get("/users/profile/%s" % username).get_data(as_text=True)
+        assert "&lt;i&gt;A&lt;/i&gt; name" in page and "<i>A</i> name" not in page
+    finally:
+        client.post("/users/info", data={"full_name": name})
+
+
+def test_knowl_references(client):
+    # every knowl of the example section is used by its pages
+    from lmfdb_utils.knowledge.knowl import knowldb
+    assert not [kid for kids in knowldb.orphans().values() for kid in kids if kid.startswith("example.")]
+    # a knowl used by the pages of lmfdb-utils cannot be renamed at once
+    assert knowldb.check_sed_safety("doc.search_columns") == -3
 
 
 def test_anonymous_cannot_edit(client):
