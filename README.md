@@ -20,7 +20,7 @@ Use git rather than GitHub's "Use this template" button, so that you can
 later merge improvements to the template (see [docs/UPDATING.md](docs/UPDATING.md)):
 
 ```
-git clone https://github.com/LMFDB/lmfdb-template.git mysite
+git clone https://github.com/roed-math/lmfdb-template.git mysite
 cd mysite
 git remote rename origin template
 # create an empty repository for your website on GitHub, then
