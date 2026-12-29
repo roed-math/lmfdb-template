@@ -11,7 +11,8 @@ Run it as the role owning the database, for example
 
     sage -python scripts/init_db.py --config-file owner.ini --admin yourname
 
-Running it again does not change tables that exist already.
+It can be run again: tables that exist already are left alone (apart from
+granting the website's role access to them), and so is the administrator.
 """
 
 import os
@@ -31,6 +32,7 @@ use_config(args)
 
 from psycodict.database import PostgresDatabase  # noqa: E402
 from lmfdb_utils.schema import add_user, create_tables, grant_website_access  # noqa: E402
+from lmfdb_utils.users.pwdmanager import PostgresUserTable  # noqa: E402
 from website.config import WEB_ROLE, configuration  # noqa: E402
 from website.site import grant_policy  # noqa: E402
 
@@ -38,11 +40,19 @@ from website.site import grant_policy  # noqa: E402
 db = PostgresDatabase(config=configuration(), grant_policy=grant_policy(), create=True)
 create_tables(db)
 if db._existing_roles([WEB_ROLE], missing="skip"):
+    # The metadata tables were created without these grants if the role did not
+    # exist yet, and the website cannot connect without reading them
+    db.grant_select("meta_format", [WEB_ROLE])
+    for name in ("meta_tables", "meta_indexes", "meta_constraints"):
+        db.grant_select(name, [WEB_ROLE])
+        db.grant_select(name + "_hist", [WEB_ROLE])
     grant_website_access(db, WEB_ROLE, edit=not args.read_only_web)
 else:
     print("There is no role %s yet (see docs/SETUP_POSTGRES.md); run this again once it exists" % WEB_ROLE)
 
-if args.admin:
+if args.admin and PostgresUserTable(db).user_exists(args.admin):
+    print("There is a user %s already, who is left unchanged" % args.admin)
+elif args.admin:
     # SITE_ADMIN_PASSWORD is for automated setups (such as tests); otherwise
     # the password is asked for
     password = os.environ.get("SITE_ADMIN_PASSWORD")
